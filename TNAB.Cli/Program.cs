@@ -260,6 +260,11 @@ async Task PrintBoxes(string url)
     var navigable = new Navigable(network);
     await navigable.Navigate(new Uri(url));
     var box = new BoxParser(navigable.ActiveDocument);
+    if (options.TryGetValue("viewport", out string? viewport))
+    {
+        var parts = viewport.Split('x');
+        box.Viewport = new Size(int.Parse(parts[0]), int.Parse(parts[1]));
+    }
     box.Parse();
     PrintBoxNode(0, box.Root);
 }

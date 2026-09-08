@@ -31,8 +31,20 @@ public record BoxBox(BoxEdges? Margin, BoxEdges? Padding, BoxBorder? Border, obj
 }
 public record BoxEdges(float Left, float Top, float Right, float Bottom)
 {
-    public SizeF Inflate => new(-Left - Right, -Top - Bottom);
-    public PointF Offset => new(Left, Top);
+    public void Inflate(ref RectangleF rectangle)
+    {
+        rectangle.X -= Left;
+        rectangle.Y -= Top;
+        rectangle.Width += Left + Right;
+        rectangle.Height += Top + Bottom;
+    }
+    public void Shrink(ref RectangleF rectangle)
+    {
+        rectangle.X += Left;
+        rectangle.Y += Top;
+        rectangle.Width -= Left + Right;
+        rectangle.Height -= Top + Bottom;
+    }
 }
 public record BoxBorder(float Width, string Style, Color Color);
 public record BoxClassification(object? WhiteSpace, object? ListStyleType, object? ListStyleImage, object? ListStylePosition);

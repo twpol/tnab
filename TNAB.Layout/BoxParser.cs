@@ -1,10 +1,11 @@
-﻿using SixLabors.Fonts;
+﻿using System.Text.RegularExpressions;
+using SixLabors.Fonts;
 using SixLabors.ImageSharp;
 using TNAB.Parsers;
 
 namespace TNAB.Layout;
 
-public class BoxParser
+public partial class BoxParser
 {
     static readonly string[] DisplayOutsideValues = ["block", "inline"];
     static readonly string[] DisplayInsideValues = ["none", "flow"];
@@ -51,27 +52,37 @@ public class BoxParser
                 _ => throw new NotImplementedException(),
             };
         }
+        else if (flow != null)
+        {
+            flow.Newline();
+            var layout = Layout(flow.OffsetRectangle, measure);
+            rectangle = layout.Rectangle;
+            measure.Style.Box?.Margin?.Inflate(ref rectangle);
+            flow.Add(rectangle.Size);
+            flow.Newline();
+            return layout;
+        }
         else
         {
             var borderRectangle = rectangle;
-            borderRectangle.Inflate(measure.Style.Box?.Margin?.Inflate ?? SizeF.Empty);
-            borderRectangle.Offset(measure.Style.Box?.Margin?.Offset ?? PointF.Empty);
+            measure.Style.Box?.Margin?.Shrink(ref borderRectangle);
             var contentRectangle = rectangle;
-            contentRectangle.Inflate(measure.Style.Box?.Edges.Inflate ?? SizeF.Empty);
-            contentRectangle.Offset(measure.Style.Box?.Edges.Offset ?? PointF.Empty);
-            switch (measure.Style.DisplayInside)
+            measure.Style.Box?.Edges?.Shrink(ref contentRectangle);
+            return measure.Style.DisplayInside switch
             {
-                case "none":
-                    return new(measure.Node, RectangleF.Empty, measure.Style, []);
-                case "flow":
-                    flow = new(contentRectangle);
-                    var layout = LayoutFlow(contentRectangle, measure, flow);
-                    borderRectangle.Height -= flow.End();
-                    return layout with { Rectangle = borderRectangle };
-                default:
-                    throw new NotImplementedException();
-            }
+                "none" => new(measure.Node, RectangleF.Empty, measure.Style, []),
+                "flow" => LayoutFlow(measure, borderRectangle, contentRectangle),
+                _ => throw new NotImplementedException(),
+            };
         }
+    }
+
+    static BoxNode LayoutFlow(BoxMeasure measure, RectangleF borderRectangle, RectangleF contentRectangle)
+    {
+        var flow = new BoxFlow(contentRectangle);
+        var layout = LayoutFlow(contentRectangle, measure, flow);
+        borderRectangle.Height -= flow.End();
+        return layout with { Rectangle = borderRectangle };
     }
 
     static BoxNode LayoutFlow(RectangleF rectangle, BoxMeasure measure, BoxFlow flow)
@@ -80,11 +91,9 @@ public class BoxParser
         var children = new CustomList<BoxNode>();
         foreach (var child in measure.Children)
         {
-            if (child.Style.DisplayOutside == "block") flow.Newline();
             children.Add(Layout(flow.OffsetRectangle, child, flow));
-            if (child.Style.DisplayOutside == "block") flow.Newline();
         }
-        return new(measure.Node, rectangle, measure.Style, children);
+        return new(measure.Node, new RectangleF(rectangle.Location, measure.MaxContent), measure.Style, children);
     }
 
     class BoxFlow(RectangleF box)
@@ -120,6 +129,9 @@ public class BoxParser
 
     record BoxMeasure(MarkupNode Node, BoxStyle Style, SizeF MinContent, SizeF MaxContent, CustomList<BoxMeasure> Children);
 
+    [GeneratedRegex(@"[ \t\r\n\f]+")]
+    private static partial Regex WhitespaceRegex();
+
     BoxMeasure Measure(CustomDictionary<string, CustomList<CssStyleValue>> parentStyles, MarkupNode node, RectangleF rectangle)
     {
         var styles = GetStyles(parentStyles, node);
@@ -143,7 +155,7 @@ public class BoxParser
             {
                 Color = color,
                 Font = FontDefault,
-                Text = new(text.Value.Replace("\n", "").Replace("\r", "").Replace("\t", ""), null, null, null, null, null, null, null, null)
+                Text = new(WhitespaceRegex().Replace(text.Value, " ").Trim(), null, null, null, null, null, null, null, null),
             };
             var options = new TextOptions(style.Font);
             var bounds = TextMeasurer.MeasureAdvance(style.Text.Text, options);
@@ -169,8 +181,7 @@ public class BoxParser
                 )
             };
             var contentRectangle = rectangle;
-            contentRectangle.Inflate(style.Box.Edges.Inflate);
-            contentRectangle.Offset(style.Box.Edges.Offset);
+            style.Box?.Edges?.Shrink(ref contentRectangle);
             var children = new CustomList<BoxMeasure>(node.Children.Select(child => Measure(styles, child, contentRectangle)));
             var minContent = SizeF.Empty;
             var maxContent = SizeF.Empty;
