@@ -1,6 +1,5 @@
 ﻿using SixLabors.Fonts;
 using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Drawing.Processing;
 using TNAB.Parsers;
 
 namespace TNAB.Layout;
@@ -17,14 +16,14 @@ public class BoxParser
     public Size Viewport { get; set; } = new(800, 600);
 
     readonly MarkupDocument Document;
-    readonly RichTextOptions FontDefault;
+    readonly Font FontDefault;
 
     List<CssGroupingStatement> CssStatements = [];
 
     public BoxParser(MarkupDocument document)
     {
         Document = document;
-        FontDefault = new RichTextOptions(SystemFonts.CreateFont("Arial", 16));
+        FontDefault = SystemFonts.CreateFont("Arial", 16);
         Root = new(Document, new RectangleF { Size = Viewport }, new("", "flow"), []);
     }
 
@@ -41,7 +40,6 @@ public class BoxParser
         {
             // FIXME: Implement text flow here
             if (flow != null) rectangle = flow.Add(measure.MaxContent);
-            if (measure.Style.Font != null) measure.Style.Font.Origin = rectangle.Location;
             return new(measure.Node, new RectangleF(rectangle.Location, measure.MaxContent), measure.Style, []);
         }
         else if (flow != null && measure.Style.DisplayOutside == "inline")
@@ -144,11 +142,11 @@ public class BoxParser
             var style = new BoxStyle("FIXME:", "FIXME:")
             {
                 Color = color,
-                Font = new(FontDefault),
+                Font = FontDefault,
                 Text = new(text.Value.Replace("\n", "").Replace("\r", "").Replace("\t", ""), null, null, null, null, null, null, null, null)
             };
-            style.Font.WrappingLength = rectangle.Width;
-            var bounds = TextMeasurer.MeasureAdvance(style.Text.Text, style.Font);
+            var options = new TextOptions(style.Font);
+            var bounds = TextMeasurer.MeasureAdvance(style.Text.Text, options);
             var textSize = new SizeF(bounds.Width, bounds.Height);
             return new(node, style, textSize, textSize, []);
         }
@@ -161,8 +159,8 @@ public class BoxParser
             {
                 Color = color,
                 Box = new(
-                    GetRect(styles, "margin"),
-                    GetRect(styles, "padding"),
+                    GetRectangle(styles, "margin"),
+                    GetRectangle(styles, "padding"),
                     GetBorder(styles, "border"),
                     null,
                     null,
@@ -212,7 +210,7 @@ public class BoxParser
         return styles;
     }
 
-    static BoxEdges? GetRect(CustomDictionary<string, CustomList<CssStyleValue>> styles, string prefix, string suffix = "")
+    static BoxEdges? GetRectangle(CustomDictionary<string, CustomList<CssStyleValue>> styles, string prefix, string suffix = "")
     {
         var shv = styles.GetValueOrDefault($"{prefix}{suffix}")?.OfType<CssUnitValue>().Select(GetLength).ToList() ?? [];
         var top = styles.GetValueOrDefault($"{prefix}-top{suffix}")?.OfType<CssUnitValue>().Select(GetLength).FirstOrDefault();
@@ -231,7 +229,7 @@ public class BoxParser
     static BoxBorder? GetBorder(CustomDictionary<string, CustomList<CssStyleValue>> styles, string prefix)
     {
         return new BoxBorder(
-            // GetRect(rules, prefix, "-width") ?? RectangleF.Empty,
+            // GetRectangle(rules, prefix, "-width") ?? RectangleF.Empty,
             // TODO: Resolve these units properly
             (styles.GetValueOrDefault($"{prefix}-width") ?? styles.GetValueOrDefault(prefix))?.OfType<CssUnitValue>().Select(GetLength).FirstOrDefault() ?? 0,
             (styles.GetValueOrDefault($"{prefix}-style") ?? styles.GetValueOrDefault(prefix))?.OfType<CssKeywordValue>().Select(cuv => cuv.Value).FirstOrDefault() ?? "none",

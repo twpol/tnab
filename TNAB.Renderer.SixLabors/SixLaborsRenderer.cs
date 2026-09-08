@@ -26,13 +26,17 @@ public class SixLaborsRenderer(BoxNode root)
     {
         if (node.Style.Color?.BackgroundColor != null)
         {
-            canvas.Fill(new SolidBrush(node.Style.Color.BackgroundColor.Value), node.Rectangle);
+            canvas.Fill(node.Style.Color.BackgroundColor.Value, node.Rectangle);
         }
         if (node.Node is MarkupText)
         {
             if (node.Style.Font != null && node.Style.Text != null && node.Style.Color?.Color != null)
             {
-                canvas.DrawText(node.Style.Font, node.Style.Text.Text, node.Style.Color.Color.Value);
+                var options = new RichTextOptions(node.Style.Font)
+                {
+                    Origin = node.Rectangle.Location,
+                };
+                canvas.DrawText(options, node.Style.Text.Text, node.Style.Color.Color.Value);
             }
         }
         foreach (var child in node.Children)
@@ -43,14 +47,15 @@ public class SixLaborsRenderer(BoxNode root)
         {
             Pen pen = node.Style.Box.Border.Style switch
             {
-                "dotted" => Pens.Dot(node.Style.Box.Border.Color, node.Style.Box.Border.Width),
                 "dashed" => Pens.Dash(node.Style.Box.Border.Color, node.Style.Box.Border.Width),
+                "dotted" => Pens.Dot(node.Style.Box.Border.Color, node.Style.Box.Border.Width),
                 "solid" => Pens.Solid(node.Style.Box.Border.Color, node.Style.Box.Border.Width),
                 _ => Pens.Solid(Color.Transparent),
             };
             var rectangle = node.Rectangle;
-            rectangle.Inflate(-pen.StrokeWidth / 2, -pen.StrokeWidth / 2);
+            rectangle.Inflate(0.5f - pen.StrokeWidth / 2, 0.5f - pen.StrokeWidth / 2);
             canvas.Draw(pen, rectangle);
         }
+        canvas.Draw(Pens.Solid(Color.Yellow), node.Rectangle);
     }
 }

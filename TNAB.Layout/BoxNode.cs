@@ -1,5 +1,5 @@
+using SixLabors.Fonts;
 using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Drawing.Processing;
 using TNAB.Parsers;
 
 namespace TNAB.Layout;
@@ -8,7 +8,7 @@ public record BoxNode(MarkupNode Node, RectangleF Rectangle, BoxStyle Style, Cus
 public record BoxStyle(string DisplayOutside, string DisplayInside)
 {
     // CSS 1 $ 5.2
-    public RichTextOptions? Font;
+    public Font? Font;
     // CSS 1 $ 5.3
     public BoxColor? Color;
     // CSS 1 $ 5.4
